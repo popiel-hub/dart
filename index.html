@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Liczenie punktów Dart</title>
+<style>
+:root { --accent: #1e90ff; --bg: #1a1a1a; --card: #2c3e50; --btn-bg: #34495e; }
+body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; 
+padding: 10px; touch-action: manipulation; }
+.container { max-width: 500px; margin: 0 auto; }
+#setup-screen { background: #222; padding: 20px; border-radius: 15px; margin-top: 
+10px; border: 1px solid #444; }
+.setup-group { margin-bottom: 15px; }
+label { display: block; margin-bottom: 5px; color: #bbb; font-size: 0.9rem; }
+select, input { 
+width: 100%; padding: 12px; background: #333; border: 1px solid #555; 
+color: white; border-radius: 8px; box-sizing: border-box; font-size: 16px;
+}
+.checkbox-group { display: flex; align-items: center; gap: 10px; background: #333; 
+padding: 10px; border-radius: 8px; }
+.checkbox-group input { width: auto; }
+#game-screen { display: none; }
+.player-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 
+10px; }
+.player-card { background: var(--card); padding: 8px; border-radius: 8px; text-align: 
+center; border: 2px solid transparent; opacity: 0.5; transition: 0.3s; position: relative; }
+.player-card.active { border-color: var(--accent); opacity: 1; box-shadow: 0 0 10px 
+rgba(230,126,34,0.3); background: #34495e; }
+.p-name { font-size: 0.75rem; text-transform: uppercase; color: #bdc3c7; white-space: 
+nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-score { font-size: 1.8rem; font-weight: bold; margin: 2px 0; line-height: 1.1; }
+.p-stats { display: flex; justify-content: space-around; font-size: 0.65rem; color: #95a5a6; 
+border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px; margin-top: 4px; }
+.stat-val { color: var(--accent); font-weight: bold; }
+.input-area { background: #222; padding: 15px; border-radius: 15px; border-top: 3px 
+solid var(--accent); }
+.turn-info { text-align: center; margin-bottom: 10px; color: var(--accent); font-weight: 
+bold; font-size: 1.1rem; }
+.numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 
+15px; }
+.num-btn { 
+background: var(--btn-bg); color: white; border: none; padding: 15px; 
+border-radius: 8px; font-size: 1.5rem; font-weight: bold; cursor: pointer;
+}
+.num-btn:active { background: var(--accent); }
+.num-btn.clear { background: #c0392b; }
+.btn-add { background: var(--accent); color: white; border: none; padding: 15px; border-radius: 8px; font-weight: bold; font-size: 1.3rem; width: 100%; margin-top: 15px; cursor: 
+pointer; }
+.btn-reset { background: transparent; color: #777; border: 1px solid #444; width: 100%; 
+margin-top: 15px; padding: 8px; border-radius: 5px; cursor: pointer; }
+#pts-input { text-align: center; font-size: 2rem; font-weight: bold; color: var(--accent); 
+width: 100%; border: none; background: transparent; outline: none; }
+.history-container { margin-top: 15px; background: #111; padding: 10px; border-radius: 8px; 
+border: 1px solid #333; }
+.history-header { display: flex; justify-content: space-between; align-items: center; 
+margin-bottom: 8px; }
+.history-title { font-size: 0.7rem; color: #666; text-transform: uppercase; letter-spacing: 
+1px; }
+.undo-btn { background: #444; color: #eee; border: none; padding: 5px 10px; border-radius: 
+4px; font-size: 0.7rem; cursor: pointer; }
+#history-list { max-height: 80px; overflow-y: auto; }
+.history-item { font-size: 0.85rem; padding: 3px 0; border-bottom: 1px solid #222; 
+display: flex; justify-content: space-between; color: #aaa; }
+#match-history { background: #222; padding: 15px; border-radius: 15px; margin-top: 20px; 
+border: 1px solid #444; font-size: 0.8rem; }
+.history-entry { border-bottom: 1px solid #444; padding: 5px 0; display: flex; justify-content: 
+space-between; }
+
+/* Kamera */
+#camCard{background:#222;padding:12px;border-radius:15px;margin:15px 0 10px}
+#bot-resume{display:none}
+#game-screen .numpad button:disabled{opacity:.45;cursor:default}
+#camCard .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#camCard button{background:var(--btn-bg);color:white;border:0;border-radius:8px;padding:10px;min-height:44px;cursor:pointer}
+#camCard button.primary{background:#27ae60} #camCard button.on{background:var(--accent)} #camCard button.warn{background:#b45309}
+#camCard button:disabled{opacity:.4} #camCard .muted{color:#bbb;font-size:.85rem}
+#camCard .fixbar{background:#34495e;padding:10px;border-radius:8px;margin-bottom:8px}
+#camCard input[type=range]{width:auto;flex:1;padding:0}
+#camCard [hidden]{display:none!important}
+#view{width:100%;display:block;border-radius:12px;background:#000;margin:10px 0}
+#view.touch{touch-action:none}
+#camOff{padding:28px 10px;text-align:center;background:#0b1220;border-radius:12px;margin:10px 0}
+#status{font-weight:600;min-height:1.4em}
+#status.hit{color:#4ade80}
+.fixbar{background:#1e3a8a;color:#dbeafe;border-radius:12px;padding:10px;margin-bottom:10px}
+#video{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+
+</style>
+</head>
+<body>
+<div class="container">
+<div id="setup-screen">
+<h2 style="text-align: center; color: var(--accent); margin-top: 0;">LICZENIE PUNKTÓW 
+DART</h2>
+<div class="setup-group">
+<label>Punkty startowe:</label>
+<select id="start-score">
+<option value="101">101</option>
+<option value="201">201</option>
+<option value="301" selected>301</option>
+<option value="501">501</option>
+</select>
+</div>
+<div class="setup-group">
+<label for="out-rule">Zakończenie lega:</label>
+<select id="out-rule"><option value="single" selected>Single Out</option><option value="double">Double Out</option></select>
+</div>
+<div class="setup-group">
+<label>Graj do wygranych legów:</label>
+<select id="target-legs">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+</select>
+</div>
+<div class="setup-group">
+<label>Liczba graczy (bez bota):</label>
+<select id="player-count" onchange="generateNameInputs()">
+<option value="1" selected>1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+</select>
+</div>
+<div id="names-container"></div>
+<div class="setup-group">
+<label class="checkbox-group" for="bot-enabled"><input type="checkbox" id="bot-enabled" onchange="toggleBotSettings()"> Graj z botem (dodatkowy przeciwnik)</label>
+<div id="bot-settings" hidden>
+<label for="bot-average" style="margin-top:10px">Średnia bota (punkty na 3 lotki)</label>
+<input type="number" id="bot-average" min="10" max="180" step="1" value="45">
+</div>
+</div>
+<button class="btn-add" onclick="startGame()">START</button>
+<div id="match-history">
+<h3 style="margin-top:0; font-size:0.9rem; color:var(--accent)">HISTORIA MECZÓW</h3>
+<div id="match-history-list">Brak zapisanych gier.</div>
+</div>
+</div>
+<div id="game-screen">
+<div id="players-list" class="player-grid"></div>
+<div class="input-area">
+<div id="current-player-name" class="turn-info">---</div>
+<button id="bot-resume" class="btn-add" onclick="resumeBot()">WZNÓW RZUT BOTA</button>
+<input type="number" id="pts-input" placeholder="0" readonly>
+<div class="numpad">
+<button class="num-btn" onclick="addNum(1)">1</button>
+<button class="num-btn" onclick="addNum(2)">2</button>
+<button class="num-btn" onclick="addNum(3)">3</button>
+<button class="num-btn" onclick="addNum(4)">4</button>
+<button class="num-btn" onclick="addNum(5)">5</button>
+<button class="num-btn" onclick="addNum(6)">6</button>
+<button class="num-btn" onclick="addNum(7)">7</button>
+<button class="num-btn" onclick="addNum(8)">8</button>
+<button class="num-btn" onclick="addNum(9)">9</button>
+<button class="num-btn clear" onclick="clearInput()">C</button>
+<button class="num-btn" onclick="addNum(0)">0</button>
+<button class="num-btn" style="background: #27ae60;" 
+onclick="processTurn()">OK</button>
+</div>
+<div class="history-container">
+<div class="history-header">
+<span class="history-title">Ostatnie rzuty</span>
+<div style="display: flex; gap: 5px;">
+ <button class="undo-btn" onclick="redoMove()" style="background: 
+#e67e22;">PONÓW</button>
+ <button class="undo-btn" onclick="undoLastMove()">COFNIJ</button>
+</div>
+</div>
+<div id="history-list"></div>
+</div>
+<!-- ZMIENIONE ONCLICK PONIŻEJ -->
+<button class="btn-reset" onclick="askReset()">KONIEC GRY</button>
+  <div class="card" id="camCard">
+    <div class="row">
+      <button id="camBtn" onclick="camOn ? stopCam() : startCam()">Włącz kamerę</button>
+      <button id="calBtn" onclick="startCalib()">Kalibruj</button>
+      <button id="fixBtn" onclick="toggleFix()">Popraw ostatni</button>
+    </div>
+    <div id="camOff" class="muted">Kamera wyłączona. Naciśnij „Włącz kamerę”.</div>
+    <canvas id="view" hidden></canvas>
+    <div id="calHelp"></div>
+    <div id="camDarts" class="muted"></div>
+    <div id="status" class="muted"></div>
+    <div class="row" style="margin-top:8px">
+      <span class="muted">Czułość</span>
+      <input type="range" aria-label="Czułość kamery" id="sens" min="12" max="70" step="1" oninput="setSens(this.value)">
+    </div>
+  </div>
+</div>
+</div>
+</div>
+<div id="custom-alert" style="display:none; position:fixed; top:50%; left:50%; 
+transform:translate(-50%, -50%); background:var(--card); border:2px solid var(--accent); 
+padding:30px; border-radius:15px; z-index:1000; text-align:center; box-shadow: 0 0 30px 
+rgba(0,0,0,0.5); min-width:250px;">
+<h2 id="alert-title" style="color:var(--accent); margin-top:0;"></h2>
+<p id="alert-msg" style="font-size:1.2rem;"></p>
+<!-- KONTENER NA PRZYCISKI -->
+<div id="alert-buttons">
+<button onclick="closeAlert()" class="btn-add" style="margin-top:10px;">OK</button>
+</div>
+</div>
+<div id="overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; 
+background:rgba(0,0,0,0.7); z-index:999;"></div>
+<video id="video" playsinline muted autoplay></video>
+<script>
+let players = [];
+let moveHistory = [];
+let redoStack = []; 
+let currentPlayerIndex = 0;
+let startingPlayerIndex = 0; 
+let targetLegs = 1;
+let initialScore = 301;
+let doubleOut = false;
+const checkoutDoubles = [...Array.from({length:20},(_,i)=>2*(i+1)),50];
+let cameraFields = [];
+function finishOptions(score){
+ return checkoutDoubles.filter(d=>score>=d && botDartScores.some(a=>a<=score-d && botDartScores.includes(score-d-a)));
+}
+const defaultNames = ["Hela", "Basia", "Agata", "Tomek", "Ania", "Piotrek"];
+// Bot korzysta z tego samego rozliczania kolejek co pozostali gracze.
+let botTimer = null, botPaused = false, matchOver = false, botDistribution = [];
+function toggleBotSettings(){
+ document.getElementById('bot-settings').hidden = !document.getElementById('bot-enabled').checked;
+}
+function isBotTurn(){ return !!players[currentPlayerIndex]?.isBot; }
+function cancelBotTimer(){ if(botTimer !== null){ clearTimeout(botTimer); botTimer = null; } }
+function botBlocked(){ return matchOver || turnPending || document.getElementById('overlay').style.display === 'block'; }
+// Rozkład sum trzech prawidłowych wartości lotek; dobór wag do zadanej średniej.
+const botDartScores = [...new Set([0,25,50,...Array.from({length:20},(_,i)=>i+1).flatMap(n=>[n,2*n,3*n])])];
+const botTotals = (()=>{ const t = new Set(); for(const a of botDartScores) for(const b of botDartScores) for(const c of botDartScores) t.add(a+b+c); return [...t].sort((a,b)=>a-b); })();
+function makeBotDistribution(avg){
+ if(avg === 180) return [{pts:180, cumulative:1}];
+ // Wagi bazowe skupiają wyniki wokół średniej, a korekta zapewnia oczekiwaną wartość.
+ const sigma = Math.max(6, Math.min(27, avg*.35, (180-avg)*.65));
+ let lo=-10, hi=10;
+ // Normalizacja w log-przestrzeni zapobiega przepełnieniu dla skrajnych średnich.
+ function stableWeights(k){ const logs=botTotals.map(n=>-.5*((n-avg)/sigma)**2+k*(n-avg)); const m=Math.max(...logs); return logs.map(x=>Math.exp(x-m)); }
+ for(let i=0;i<60;i++){ const k=(lo+hi)/2, w=stableWeights(k); const mean=w.reduce((sum,v,j)=>sum+v*botTotals[j],0)/w.reduce((a,b)=>a+b,0); if(mean<avg) lo=k; else hi=k; }
+ const w=stableWeights((lo+hi)/2), sum=w.reduce((a,b)=>a+b,0); let cumulative=0;
+ return w.map((v,i)=>({pts:botTotals[i],cumulative:(cumulative+=v/sum)}));
+}
+function chooseBotPoints(player){
+ const roll=Math.random();
+ const pts=(botDistribution.find(x=>roll<x.cumulative) || botDistribution[botDistribution.length-1]).pts;
+ // Przy końcówce bot może celować w pozostałą liczbę punktów (bez double-out, jak w grze).
+ if(doubleOut && pts>=player.score){
+  const options=finishOptions(player.score);
+  if(options.length && Math.random()<Math.min(.9,.15+Number(player.botAverage||45)/180)){
+   return player.score;
+  }
+  return botTotals.filter(n=>n<=player.score-2).at(-1) || 0;
+ }
+ if(pts>=player.score){
+  if(botTotals.includes(player.score)) return player.score;
+  return botTotals.filter(n=>n<player.score).at(-1) || 0;
+ }
+ return pts;
+}
+function updateBotControls(){
+ const bot=isBotTurn();
+ document.querySelectorAll('#game-screen .numpad button').forEach(b=>b.disabled=bot || matchOver);
+ document.getElementById('bot-resume').style.display=bot && botPaused && !matchOver ? 'block':'none';
+}
+function scheduleBot(){
+ cancelBotTimer(); updateBotControls();
+ if(!isBotTurn() || botPaused || botBlocked()) return;
+ botTimer=setTimeout(()=>{
+  botTimer=null;
+  if(!isBotTurn() || botPaused || botBlocked()) return;
+  const pts=chooseBotPoints(players[currentPlayerIndex]);
+  document.getElementById('pts-input').value=pts;
+  processTurn(false,true);
+ },900);
+}
+function resumeBot(){ if(!isBotTurn() || botBlocked()) return; botPaused=false; scheduleBot(); }
+function generateNameInputs() {
+const count = document.getElementById('player-count').value;
+const container = document.getElementById('names-container');
+container.innerHTML = '<label>Imiona:</label>';
+for (let i = 0; i < count; i++) {
+let name = Number(count) === 1 ? "Tomek" : (defaultNames[i] || `Gracz ${i+1}`);
+container.innerHTML += `<input type="text" id="name-${i}" value="${name}" style="margin-bottom:8px;">`;
+}
+}
+function addNum(n) {
+if (isBotTurn() || matchOver) return;
+const input = document.getElementById('pts-input');
+if (input.value.length < 3) { if(cameraFields.length) cameraResetTurn(); input.value += n; }
+}
+function clearInput() { document.getElementById('pts-input').value = ''; cameraResetTurn(); }
+function startGame() {
+doubleOut=document.getElementById('out-rule').value==='double';
+const botEnabled = document.getElementById('bot-enabled').checked;
+const botInput = document.getElementById('bot-average');
+const avg = Number(botInput.value);
+if (botEnabled && (!botInput.value || !Number.isInteger(avg) || avg < 10 || avg > 180)) { botInput.reportValidity(); return; }
+cancelBotTimer(); botPaused=false; matchOver=false;
+const count = parseInt(document.getElementById('player-count').value);
+initialScore = parseInt(document.getElementById('start-score').value);
+targetLegs = parseInt(document.getElementById('target-legs').value);
+players = [];
+moveHistory = [];
+redoStack = []; 
+startingPlayerIndex = 0;
+for (let i = 0; i < count; i++) {
+let name = document.getElementById(`name-${i}`).value || defaultNames[i];
+players.push({ 
+name: name,
+score: initialScore,
+throws: 0,
+totalPoints: 0,
+legs: 0
+});
+}
+if(botEnabled){
+ botDistribution=makeBotDistribution(avg);
+ players.push({name:`Bot (${avg})`,score:initialScore,throws:0,totalPoints:0,legs:0,isBot:true,botAverage:avg});
+}
+document.getElementById('setup-screen').style.display = 'none';
+document.getElementById('game-screen').style.display = 'block';
+updateTurn();
+}
+function renderPlayers() {
+const list = document.getElementById('players-list');
+list.innerHTML = '';
+players.forEach((p, i) => {
+const avg = p.throws > 0 ? ((p.totalPoints / p.throws) * 3).toFixed(1) : "0.0";
+list.innerHTML += `
+<div class="player-card ${i === currentPlayerIndex ? 'active' : ''}">
+<div class="p-name">${p.name} (Legi: ${p.legs} / ${targetLegs})</div>
+<div class="p-score">${p.score}</div>
+<div class="p-stats">
+<span>Średnia: <span class="stat-val">${avg}</span></span>
+<span>Rzuty: 
+<button onclick="adjustThrows(${i}, -1)" style="border:none; background:none; color:var(--accent); padding:0 2px; cursor:pointer; font-weight:bold;">-</button>
+<span class="stat-val">${p.throws}</span>
+<button onclick="adjustThrows(${i}, 1)" style="border:none; background:none; color:var(--accent); padding:0 2px; cursor:pointer; font-weight:bold;">+</button>
+</span>
+</div>
+</div>`;
+});
+}
+function adjustThrows(index, val) {
+if (players[index].throws + val >= 0) {
+players[index].throws += val;
+renderPlayers();
+}
+}
+function updateTurn() {
+const el = document.getElementById('current-player-name');
+el.innerText = ` ${players[currentPlayerIndex].name} rzuca `;
+el.style.fontSize = "30px";
+el.style.textAlign = "center";
+renderPlayers();
+scheduleBot();
+}
+function processTurn(isRedo = false, fromBot = false) {
+if (turnPending || matchOver || (isBotTurn() && !fromBot && !isRedo)) return;
+cancelBotTimer();
+if (!isRedo) botPaused=false;
+const input = document.getElementById('pts-input');
+const pts = parseInt(input.value) || 0;
+if (!isRedo) redoStack = [];
+const player = players[currentPlayerIndex];
+const cards = document.getElementsByClassName('player-card');
+const activeCard = cards[currentPlayerIndex];
+if (pts > 180) { 
+input.style.color = "#ff4757"; 
+setTimeout(() => { input.style.color = ""; clearInput(); updateTurn(); }, 800); 
+return; 
+}
+cameraResetTurn();
+const newScore = player.score - pts;
+moveHistory.push({
+playerIndex: currentPlayerIndex,
+points: pts,
+oldScore: player.score,
+oldThrows: player.throws,
+oldTotal: player.totalPoints
+});
+if (newScore === 0) {
+player.score = 0;
+player.throws += 3;
+player.totalPoints += pts;
+player.legs++;
+if (player.legs >= targetLegs) {
+matchOver=true; updateBotControls(); renderPlayers();
+saveMatchToHistory(player.name);
+showNotification(" KONIEC MECZU!", "Wygrywa " + player.name, true);
+return;
+} else {
+showNotification(" LEG WYGRANY!", "Brawo " + player.name + "!");
+startingPlayerIndex = (startingPlayerIndex + 1) % players.length;
+resetScores(); clearInput(); updateTurn(); return;
+}
+} else if (newScore >= (doubleOut ? 2 : 1)) {
+player.score = newScore;
+player.throws += 3;
+player.totalPoints += pts;
+addHistoryItem(player.name, pts);
+currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+clearInput(); updateTurn();
+} else {
+player.throws += 3;
+if (activeCard) {
+activeCard.style.borderColor = "#ff4757";
+activeCard.style.boxShadow = "0 0 20px #ff4757";
+activeCard.style.background = "#4c1a1a";
+}
+turnPending = true;
+addHistoryItem(player.name, "FURA");
+clearInput();
+setTimeout(() => {
+currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+turnPending = false;
+updateTurn();
+}, 1500);
+}
+}
+function resetScores() {
+players.forEach(p => { 
+p.score = initialScore; 
+p.throws = 0; 
+p.totalPoints = 0; 
+});
+moveHistory = [];
+redoStack = [];
+currentPlayerIndex = startingPlayerIndex;
+document.getElementById('history-list').innerHTML = '';
+}
+function saveMatchToHistory(winner) {
+let history = JSON.parse(localStorage.getItem('dartHistory') || '[]');
+const scoreString = players.map(p => `${p.name}: ${p.legs}`).join(' | ');
+history.unshift({ winner, scores: scoreString, date: new Date().toLocaleString() });
+localStorage.setItem('dartHistory', JSON.stringify(history.slice(0, 5)));
+}
+function displayMatchHistory() {
+const history = JSON.parse(localStorage.getItem('dartHistory') || '[]');
+const list = document.getElementById('match-history-list');
+if(history.length > 0) {
+list.innerHTML = history.map(h => `<div class="history-entry"><span><b>${h.winner}</b></span><span>${h.scores}</span></div>`).join('');
+}
+}
+function addHistoryItem(name, pts) {
+const list = document.getElementById('history-list');
+const item = document.createElement('div');
+item.className = 'history-item';
+const displayValue = (pts === "FURA") ? pts : pts + " pkt";
+item.innerHTML = `<span>${name}</span><span>${displayValue}</span>`;
+list.prepend(item);
+}
+
+// NOWA FUNKCJA PYTAJĄCA O RESET
+function askReset() {
+    cancelBotTimer();
+    document.getElementById('alert-title').innerText = "CZY NA PEWNO?";
+    document.getElementById('alert-msg').innerText = "Stracisz postęp bieżącego meczu.";
+    const btnContainer = document.getElementById('alert-buttons');
+    btnContainer.innerHTML = `
+        <div style="display: flex; gap: 10px;">
+            <button onclick="location.reload()" class="btn-add" style="margin-top:10px; background:#c0392b;">TAK</button>
+            <button onclick="closeAlert()" class="btn-add" style="margin-top:10px; background:#777;">NIE</button>
+        </div>
+    `;
+    document.getElementById('custom-alert').style.display = 'block';
+    document.getElementById('overlay').style.display = 'block';
+}
+
+function showNotification(title, message, isGameOver = false) {
+document.getElementById('alert-title').innerText = title;
+document.getElementById('alert-msg').innerText = message;
+const btnContainer = document.getElementById('alert-buttons');
+if(isGameOver) {
+    btnContainer.innerHTML = `<button onclick="location.reload()" class="btn-add" style="margin-top:10px;">ZAGRAJ PONOWNIE</button>`;
+} else {
+    btnContainer.innerHTML = `<button onclick="closeAlert()" class="btn-add" style="margin-top:10px;">OK</button>`;
+}
+document.getElementById('custom-alert').style.display = 'block';
+document.getElementById('overlay').style.display = 'block';
+}
+
+function closeAlert() {
+document.getElementById('custom-alert').style.display = 'none';
+document.getElementById('overlay').style.display = 'none';
+scheduleBot();
+}
+function undoLastMove() {
+if (moveHistory.length === 0 || turnPending || matchOver) return;
+cancelBotTimer(); botPaused=true;
+const last = moveHistory.pop();
+redoStack.push(last);
+const player = players[last.playerIndex];
+player.score = last.oldScore;
+player.throws = last.oldThrows;
+player.totalPoints = last.oldTotal;
+currentPlayerIndex = last.playerIndex;
+const list = document.getElementById('history-list');
+if (list.firstChild) list.removeChild(list.firstChild);
+if(players.some(p=>p.isBot)) clearInput();
+updateTurn();
+}
+function redoMove() {
+if (redoStack.length === 0 || turnPending || matchOver) return;
+cancelBotTimer();
+const lastCanceled = redoStack.pop();
+const input = document.getElementById('pts-input');
+input.value = lastCanceled.points;
+botPaused=redoStack.length>0;
+processTurn(true);
+}
+const CAL_KEY = 'darts-kamera-kalibracja-v1';
+const SET_KEY = 'darts-kamera-ustawienia-v1';
+const PROC_W = 400;      // szerokość obrazu do analizy (px)
+const MASK_R = 215;      // promień analizy wokół środka tarczy (mm)
+const MOTION_PX = 10;    // tyle zmienionych pikseli między klatkami = ruch
+const STABLE_N = 4;      // tyle spokojnych klatek po ruchu = oceniamy (ok. 0,35 s)
+const DRIFT_N = 30;      // co tyle spokojnych klatek odświeżamy tło (światło)
+const MIN_PX = 12;       // najmniejsza plama uznawana za lotkę
+const BIG_FRAC = 0.06;   // zmiana > 6% obszaru = nie lotka, tylko ręka/światło
+const PULL_FRAC = 0.05;  // ruch > 5% obszaru = ktoś przy tarczy (wyjmowanie lotek)
+
+// Wymiary tarczy wg WDF (mm od środka)
+const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R_BULL = 6.35, R_OBULL = 15.9, R_T_IN = 99, R_T_OUT = 107, R_D_IN = 162, R_D_OUT = 170;
+const RINGS = [R_BULL, R_OBULL, R_T_IN, R_T_OUT, R_D_IN, R_D_OUT];
+const CAL_BOARD = [[0,-R_D_OUT],[R_D_OUT,0],[0,R_D_OUT],[-R_D_OUT,0]];
+const CAL_LABELS = ['nad polem 20 (góra)', 'przy polu 6 (prawo)', 'pod polem 3 (dół)', 'przy polu 11 (lewo)'];
+
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+let turnPending = false;
+let settings = Object.assign({sens:30}, lsGet(SET_KEY) || {});
+let fixMode = false;
+let cameraDarts = [], cameraMarks = [];
+function cameraResetTurn(){ cameraDarts = []; cameraMarks = []; cameraFields=[]; fixMode = false; updateCamUi(); }
+function toggleFix(){ if(!cameraDarts.length || !camOn) return; fixMode = !fixMode; updateCamUi(); }
+// ===================== Geometria =====================
+// Homografia z 4 par punktów: src -> dst
+function homography(src, dst){
+  const A = [], b = [];
+  for(let i = 0; i < 4; i++){
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); b.push(v);
+  }
+  const h = solve(A, b);
+  return h ? [...h, 1] : null;
+}
+function solve(A, b){
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for(let c = 0; c < n; c++){
+    let piv = c;
+    for(let r = c + 1; r < n; r++) if(Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    if(Math.abs(M[piv][c]) < 1e-12) return null;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    for(let r = 0; r < n; r++){
+      if(r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for(let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function apply(H, x, y){
+  const w = H[6]*x + H[7]*y + H[8];
+  return [(H[0]*x + H[1]*y + H[2]) / w, (H[3]*x + H[4]*y + H[5]) / w];
+}
+
+// Punkt na tarczy (mm, oś y w dół) -> pole
+function scoreAt(x, y){
+  const r = Math.hypot(x, y);
+  if(r > R_D_OUT) return {seg:0, mult:1};
+  if(r <= R_BULL) return {seg:25, mult:2};
+  if(r <= R_OBULL) return {seg:25, mult:1};
+  const deg = Math.atan2(x, -y) * 180 / Math.PI;
+  const seg = ORDER[Math.floor(((deg + 369) % 360) / 18)];
+  const m = (r >= R_T_IN && r <= R_T_OUT) ? 3 : (r >= R_D_IN ? 2 : 1);
+  return {seg, mult:m};
+}
+
+// ===================== Wykrywanie lotki =====================
+// Porównuje klatkę z tłem; zwraca grot największej nowej plamy.
+function detectDart(ref, cur, mask, w, h, T, minPx){
+  const N = w * h, diff = new Uint8Array(N);
+  let cnt = 0, mcount = 0;
+  for(let i = 0; i < N; i++){
+    if(!mask[i]) continue;
+    mcount++;
+    const d = cur[i] - ref[i];
+    if(d > T || d < -T){ diff[i] = 1; cnt++; }
+  }
+  if(cnt < minPx) return {kind:'none', cnt};
+  if(cnt > mcount * BIG_FRAC) return {kind:'big', cnt};
+
+  // pogrubienie o 1 px, żeby cienki grot nie rozpadał się na kawałki
+  const dil = new Uint8Array(N);
+  for(let y = 1; y < h - 1; y++) for(let x = 1; x < w - 1; x++){
+    const i = y * w + x;
+    if(diff[i] || diff[i-1] || diff[i+1] || diff[i-w] || diff[i+w]) dil[i] = 1;
+  }
+  const lab = new Uint8Array(N), stack = new Int32Array(N);
+  let best = null;
+  for(let i = 0; i < N; i++){
+    if(!dil[i] || lab[i]) continue;
+    let sp = 0; stack[sp++] = i; lab[i] = 1;
+    const px = [];
+    while(sp){
+      const j = stack[--sp];
+      if(diff[j]) px.push(j);
+      const x = j % w;
+      if(x > 0 && dil[j-1] && !lab[j-1]){ lab[j-1] = 1; stack[sp++] = j-1; }
+      if(x < w-1 && dil[j+1] && !lab[j+1]){ lab[j+1] = 1; stack[sp++] = j+1; }
+      if(j >= w && dil[j-w] && !lab[j-w]){ lab[j-w] = 1; stack[sp++] = j-w; }
+      if(j + w < N && dil[j+w] && !lab[j+w]){ lab[j+w] = 1; stack[sp++] = j+w; }
+    }
+    if(!best || px.length > best.length) best = px;
+  }
+  if(!best || best.length < minPx) return {kind:'none', cnt};
+  return {kind:'dart', tip:findTip(best, w), size:best.length, cnt};
+}
+
+// Grot = węższy koniec plamy wzdłuż jej głównej osi (lotka/piórko są szersze).
+function findTip(px, w){
+  const n = px.length;
+  let mx = 0, my = 0;
+  for(const j of px){ mx += j % w; my += (j / w) | 0; }
+  mx /= n; my /= n;
+  let sxx = 0, syy = 0, sxy = 0;
+  for(const j of px){ const dx = j % w - mx, dy = ((j / w) | 0) - my; sxx += dx*dx; syy += dy*dy; sxy += dx*dy; }
+  const a = 0.5 * Math.atan2(2*sxy, sxx - syy), ux = Math.cos(a), uy = Math.sin(a);
+  const ts = new Float32Array(n);
+  let tmin = Infinity, tmax = -Infinity;
+  for(let k = 0; k < n; k++){
+    const j = px[k], t = (j % w - mx) * ux + (((j / w) | 0) - my) * uy;
+    ts[k] = t; if(t < tmin) tmin = t; if(t > tmax) tmax = t;
+  }
+  const L = tmax - tmin;
+  if(L < 6) return {x:mx + .5, y:my + .5, len:L};
+  let ca = 0, cb = 0;
+  for(const t of ts){ if(t < tmin + L*0.25) ca++; else if(t > tmax - L*0.25) cb++; }
+  const atMin = ca <= cb;
+  let sx = 0, sy = 0, c = 0;
+  for(let k = 0; k < n; k++){
+    const t = ts[k];
+    if(atMin ? t < tmin + 2 : t > tmax - 2){ sx += px[k] % w; sy += (px[k] / w) | 0; c++; }
+  }
+  return {x:sx/c + .5, y:sy/c + .5, len:L};
+}
+
+// ===================== Kamera =====================
+const video = document.getElementById('video');
+const view = document.getElementById('view');
+const vctx = view.getContext('2d');
+const proc = document.createElement('canvas');
+const pctx = proc.getContext('2d', {willReadFrequently:true});
+
+let stream = null, camOn = false, wake = null;
+let pw = 0, ph = 0, mask = null, maskCount = 0, maskDirty = true;
+let ref = null, prev = null, armed = false, stable = 0, peak = 0;
+
+let calib = {active:false, pts:(lsGet(CAL_KEY) || {}).pts || []};
+let Hbi = null, Hib = null;   // tarcza(mm) -> obraz(0..1) i odwrotnie
+let drag = -1;
+computeH();
+
+function computeH(){
+  if(calib.pts.length < 4){ Hbi = Hib = null; return; }
+  Hbi = homography(CAL_BOARD, calib.pts);
+  Hib = homography(calib.pts, CAL_BOARD);
+  if(!Hbi || !Hib){ Hbi = Hib = null; }
+  maskDirty = true;
+}
+
+async function startCam(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    setStatus('Ta przeglądarka nie daje dostępu do kamery. Strona musi być otwarta przez https.');
+    return;
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{
+      facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}});
+    video.srcObject = stream;
+    await video.play();
+    camOn = true; ref = prev = null; armed = false;
+    requestWake();
+    if(!Hib) startCalib(); else setStatus('Czekam na rzut.');
+    updateCamUi();
+  }catch(e){
+    setStatus('Brak dostępu do kamery: ' + (e && e.message ? e.message : e));
+  }
+}
+function stopCam(){
+  if(stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; camOn = false; calib.active = false;
+  try{ if(wake) wake.release(); }catch(e){}
+  wake = null;
+  updateCamUi(); setStatus('');
+}
+async function requestWake(){
+  try{ if(navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && camOn) requestWake();
+});
+
+function ensureSize(){
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if(!vw || !vh) return false;
+  if(view.width !== vw || view.height !== vh){ view.width = vw; view.height = vh; }
+  const nph = Math.round(PROC_W * vh / vw);
+  if(pw !== PROC_W || ph !== nph){ pw = PROC_W; ph = nph; proc.width = pw; proc.height = ph; maskDirty = true; }
+  if(maskDirty && Hib){ buildMask(); maskDirty = false; ref = prev = null; }
+  return true;
+}
+function buildMask(){
+  mask = new Uint8Array(pw * ph); maskCount = 0;
+  for(let y = 0; y < ph; y++) for(let x = 0; x < pw; x++){
+    const b = apply(Hib, (x + .5) / pw, (y + .5) / ph);
+    if(Math.hypot(b[0], b[1]) < MASK_R){ mask[y*pw + x] = 1; maskCount++; }
+  }
+}
+function grab(){
+  pctx.drawImage(video, 0, 0, pw, ph);
+  const d = pctx.getImageData(0, 0, pw, ph).data, g = new Uint8Array(pw * ph);
+  for(let i = 0, k = 0; i < g.length; i++, k += 4) g[i] = (d[k]*77 + d[k+1]*150 + d[k+2]*29) >> 8;
+  return g;
+}
+
+function step(){
+  if(turnPending || !camOn || calib.active || !Hib || !ensureSize() || !mask) return;
+  const cur = grab();
+  if(isBotTurn() || matchOver){ ref=prev=cur; armed=false; stable=0; peak=0; return; }
+  if(!ref){ ref = cur; prev = cur; return; }
+  const T = settings.sens;
+  let motion = 0;
+  for(let i = 0; i < cur.length; i++) if(mask[i]){ const d = cur[i] - prev[i]; if(d > T || d < -T) motion++; }
+  prev = cur;
+  if(motion > MOTION_PX){
+    if(!armed){ armed = true; peak = 0; }
+    peak = Math.max(peak, motion); stable = 0;
+    return;
+  }
+  stable++;
+  if(armed && stable >= STABLE_N){ armed = false; evaluate(cur); }
+  else if(!armed && stable % DRIFT_N === 0){
+    const r = detectDart(ref, cur, mask, pw, ph, T, MIN_PX);
+    if(r.kind !== 'dart') ref = cur;
+  }
+}
+
+function evaluate(cur){
+  if(peak > maskCount * PULL_FRAC){
+    ref = cur; cameraMarks = []; updateCamUi();
+    setStatus('Duży ruch przy tarczy (wyjmowanie lotek?) – nie liczę. Czekam na rzut.');
+    return;
+  }
+  const r = detectDart(ref, cur, mask, pw, ph, settings.sens, MIN_PX);
+  ref = cur;
+  if(r.kind === 'none') return;
+  if(r.kind === 'big'){
+    cameraMarks = []; updateCamUi();
+    setStatus('Duża zmiana obrazu (ręka lub światło) – nie liczę.');
+    return;
+  }
+  if(!players.length || document.getElementById("overlay").style.display === "block"){ setStatus('Gra zakończona – zacznij nową.'); return; }
+  hit(apply(Hib, r.tip.x / pw, r.tip.y / ph), 'auto');
+}
+
+function hit(b, src){
+  if(!players.length || document.getElementById('overlay').style.display === 'block' || turnPending || isBotTurn() || matchOver) return;
+  const h = scoreAt(b[0], b[1]);
+  const wasFix = fixMode;
+  if(!wasFix && cameraDarts.length >= 3){ setStatus('Trzy lotki – zatwierdź kolejkę przyciskiem OK.'); return; }
+  const v = h.seg * h.mult;
+  const label = h.seg === 0 ? 'Pudło' : h.seg === 25 ? (h.mult === 2 ? 'DB 50' : 'SB 25') : ['','S','D','T'][h.mult] + h.seg;
+  const mark = {x:b[0], y:b[1], label};
+  if(wasFix){ cameraDarts.pop(); cameraMarks.pop(); cameraFields.pop(); }
+  cameraDarts.push(v); cameraMarks.push(mark); cameraFields.push(h);
+  document.getElementById('pts-input').value = cameraDarts.reduce((a,b)=>a+b,0);
+  fixMode = false; updateCamUi();
+  if(navigator.vibrate) navigator.vibrate(50);
+  setStatus((wasFix ? 'Poprawiono: ' : 'Wykryto: ') + label + ' (' + v + ' pkt)', true);
+}
+
+setInterval(step, 90);
+
+// ===================== Rysowanie obrazu =====================
+function draw(){
+  requestAnimationFrame(draw);
+  if(!camOn || !ensureSize()) return;
+  const W = view.width, H = view.height, lw = Math.max(1.5, W / 500);
+  vctx.drawImage(video, 0, 0, W, H);
+  if(Hbi){
+    const P = (x, y) => { const q = apply(Hbi, x, y); return [q[0] * W, q[1] * H]; };
+    vctx.strokeStyle = calib.active ? 'rgba(251,191,36,.9)' : 'rgba(34,197,94,.7)';
+    vctx.lineWidth = lw;
+    for(const r of RINGS){
+      vctx.beginPath();
+      for(let k = 0; k <= 72; k++){
+        const a = k / 72 * 2 * Math.PI, q = P(r * Math.sin(a), -r * Math.cos(a));
+        k ? vctx.lineTo(q[0], q[1]) : vctx.moveTo(q[0], q[1]);
+      }
+      vctx.stroke();
+    }
+    vctx.beginPath();
+    for(let i = 0; i < 20; i++){
+      const a = (i * 18 - 9) * Math.PI / 180;
+      const q1 = P(R_OBULL * Math.sin(a), -R_OBULL * Math.cos(a)), q2 = P(R_D_OUT * Math.sin(a), -R_D_OUT * Math.cos(a));
+      vctx.moveTo(q1[0], q1[1]); vctx.lineTo(q2[0], q2[1]);
+    }
+    vctx.stroke();
+    vctx.fillStyle = vctx.strokeStyle;
+    vctx.font = 'bold ' + Math.round(W / 40) + 'px system-ui, sans-serif';
+    vctx.textAlign = 'center'; vctx.textBaseline = 'middle';
+    for(let i = 0; i < 20; i++){
+      const a = i * 18 * Math.PI / 180, q = P(190 * Math.sin(a), -190 * Math.cos(a));
+      vctx.fillText(ORDER[i], q[0], q[1]);
+    }
+    for(const m of cameraMarks){
+      const q = P(m.x, m.y);
+      vctx.beginPath(); vctx.arc(q[0], q[1], W / 110, 0, 2 * Math.PI);
+      vctx.fillStyle = '#ef4444'; vctx.fill();
+      vctx.lineWidth = lw; vctx.strokeStyle = '#fff'; vctx.stroke();
+      vctx.fillStyle = '#fff'; vctx.font = 'bold ' + Math.round(W / 45) + 'px system-ui, sans-serif';
+      vctx.fillText(m.label, q[0], q[1] - W / 40);
+    }
+  }
+  if(calib.active){
+    calib.pts.forEach((p, k) => {
+      const x = p[0] * W, y = p[1] * H;
+      vctx.beginPath(); vctx.arc(x, y, W / 70, 0, 2 * Math.PI);
+      vctx.lineWidth = lw * 1.5; vctx.strokeStyle = '#f97316'; vctx.stroke();
+      vctx.beginPath(); vctx.arc(x, y, lw, 0, 2 * Math.PI); vctx.fillStyle = '#f97316'; vctx.fill();
+      vctx.font = 'bold ' + Math.round(W / 35) + 'px system-ui, sans-serif';
+      vctx.fillText(String(k + 1), x + W / 40, y - W / 40);
+    });
+  }
+}
+requestAnimationFrame(draw);
+
+// ===================== Kalibracja i dotyk =====================
+function startCalib(){
+  if(!camOn){ setStatus('Najpierw włącz kamerę.'); return; }
+  calib.active = true; fixMode = false;
+  updateCamUi();
+}
+function clearCalib(){ calib.pts = []; computeH(); updateCamUi(); }
+function finishCalib(){
+  if(calib.pts.length < 4 || !Hib){ setStatus('Potrzebne są 4 punkty.'); return; }
+  calib.active = false; lsSet(CAL_KEY, {pts:calib.pts});
+  maskDirty = true; ref = prev = null; armed = false;
+  updateCamUi(); setStatus('Kalibracja zapisana. Czekam na rzut.');
+}
+function normPt(e){
+  const r = view.getBoundingClientRect();
+  return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+          Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+}
+view.addEventListener('pointerdown', e => {
+  const p = normPt(e), r = view.getBoundingClientRect();
+  if(calib.active){
+    e.preventDefault();
+    let k = -1, best = 30;
+    calib.pts.forEach((q, i) => {
+      const d = Math.hypot((q[0] - p[0]) * r.width, (q[1] - p[1]) * r.height);
+      if(d < best){ best = d; k = i; }
+    });
+    if(k >= 0) drag = k;
+    else if(calib.pts.length < 4){ calib.pts.push(p); computeH(); }
+    view.setPointerCapture(e.pointerId);
+    updateCamUi();
+  } else if(fixMode && Hib){
+    e.preventDefault();
+    hit(apply(Hib, p[0], p[1]), 'tap');
+  }
+});
+view.addEventListener('pointermove', e => {
+  if(drag < 0) return;
+  calib.pts[drag] = normPt(e); computeH();
+});
+const endDrag = () => { if(drag >= 0){ drag = -1; updateCamUi(); } };
+view.addEventListener('pointerup', endDrag);
+view.addEventListener('pointercancel', endDrag);
+
+function setSens(v){ settings.sens = +v; lsSet(SET_KEY, settings); ref = prev = null; }
+
+let statusText = '', statusHit = false;
+function setStatus(t, isHit){
+  statusText = t; statusHit = !!isHit;
+  const el = document.getElementById('status');
+  el.textContent = t; el.className = isHit ? 'hit' : 'muted';
+}
+
+function updateCamUi(){
+  document.getElementById('camBtn').textContent = camOn ? 'Wyłącz kamerę' : 'Włącz kamerę';
+  document.getElementById('camBtn').className = camOn ? 'ghost' : 'primary';
+  document.getElementById('calBtn').className = calib.active ? 'on' : '';
+  document.getElementById('calBtn').disabled = !camOn;
+  document.getElementById('camDarts').textContent = cameraDarts.length ? 'Lotki: ' + cameraDarts.join(' + ') + ' (' + cameraDarts.length + '/3)' : '';
+  document.getElementById('fixBtn').disabled = !camOn || !cameraDarts.length;
+  document.getElementById('fixBtn').className = fixMode ? 'warn' : '';
+  document.getElementById('camOff').hidden = camOn;
+  view.hidden = !camOn;
+  view.classList.toggle('touch', calib.active || fixMode);
+  document.getElementById('sens').value = settings.sens;
+  const help = document.getElementById('calHelp');
+  if(calib.active){
+    const n = calib.pts.length;
+    help.innerHTML = `<div class="fixbar">
+      ${n < 4 ? `<b>Kalibracja ${n + 1}/4:</b> dotknij zewnętrzny drut pola double ${CAL_LABELS[n]}.`
+              : `<b>Siatka gotowa.</b> Przeciągnij pomarańczowe punkty, aż siatka pokryje się z tarczą.`}
+      <div class="row" style="margin-top:8px">
+        <button class="primary" onclick="finishCalib()" ${n < 4 ? 'disabled' : ''}>Gotowe</button>
+        <button class="ghost" onclick="clearCalib()">Od nowa</button>
+      </div></div>`;
+  } else if(fixMode){
+    help.innerHTML = `<div class="fixbar"><b>Poprawka:</b> dotknij miejsce wbicia ostatniej lotki na obrazie. Sumę możesz także poprawić klawiaturą.</div>`;
+  } else help.innerHTML = '';
+}
+
+
+updateCamUi();
+generateNameInputs();
+displayMatchHistory();
+toggleBotSettings();
+window.addEventListener('pageshow', () => {
+  toggleBotSettings();
+  requestAnimationFrame(toggleBotSettings);
+});
+</script>
+</body>
+</html>
